@@ -1,0 +1,18 @@
+node_modules/
+.env
+.DS_Store
+*.log
+savemodel.sav
+
+# Large datasets / generated artifacts
+archive/
+*.parquet
+
+# Python cache / virtual env
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Optional local notebooks/checkpoints
+.ipynb_checkpoints/

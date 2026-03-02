@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Model Evaluation</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='ind.css') }}">
+  <style>
+    .card { border: 1px solid #2e2e2e; border-radius: 10px; padding: 16px; margin: 18px 0; }
+    .metric-table { width: 100%; border-collapse: collapse; color: white; font-size: 14px; }
+    .metric-table th, .metric-table td { border: 1px solid #333; padding: 8px; text-align: left; }
+    .metric-table th { background: #1f1f1f; }
+    .mini-table td, .mini-table th { text-align: center; }
+    .title { color: white; margin-bottom: 8px; }
+    .meta { color: #ccc; font-size: 14px; margin-bottom: 10px; }
+    .links a { color: #8ad7ff; margin-right: 20px; }
+  </style>
+</head>
+<body>
+  <section id="result" class="whole">
+    <div class="container">
+      <h2>MODEL EVALUATION</h2>
+      <div class="links">
+        <a href="/">Single Prediction</a>
+        <a href="/batch">Batch Detection</a>
+      </div>
+
+      {% if not metrics_available %}
+      <div class="result1">
+        <p>{{ message }}</p>
+      </div>
+      {% else %}
+      <div class="card">
+        <h3 class="title">Anomaly Detection</h3>
+        <p class="meta">Decision threshold: {{ "%.3f"|format(anomaly_threshold) }}</p>
+
+        <h4 class="title">Confusion Matrix</h4>
+        <table class="metric-table mini-table">
+          <thead>
+            <tr>
+              <th>Actual \ Pred</th>
+              {% for label in anomaly_labels %}
+              <th>{{ label }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in anomaly_cm %}
+            <tr>
+              <th>{{ anomaly_labels[loop.index0] }}</th>
+              {% for value in row %}
+              <td>{{ value }}</td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+
+        <h4 class="title" style="margin-top: 12px;">Per-class Precision/Recall</h4>
+        <table class="metric-table">
+          <thead>
+            <tr>
+              <th>Class</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1</th>
+              <th>Support</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in anomaly_rows %}
+            <tr>
+              <td>{{ row.label }}</td>
+              <td>{{ row.precision }}</td>
+              <td>{{ row.recall }}</td>
+              <td>{{ row.f1 }}</td>
+              <td>{{ row.support }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3 class="title">Attack Type Classification</h3>
+        <p class="meta">Confidence threshold: {{ "%.3f"|format(attack_conf_threshold) }}</p>
+
+        <h4 class="title">Confusion Matrix</h4>
+        <table class="metric-table mini-table">
+          <thead>
+            <tr>
+              <th>Actual \ Pred</th>
+              {% for label in attack_labels %}
+              <th>{{ label }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in attack_cm %}
+            <tr>
+              <th>{{ attack_labels[loop.index0] }}</th>
+              {% for value in row %}
+              <td>{{ value }}</td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+
+        <h4 class="title" style="margin-top: 12px;">Per-class Precision/Recall</h4>
+        <table class="metric-table">
+          <thead>
+            <tr>
+              <th>Class</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1</th>
+              <th>Support</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in attack_rows %}
+            <tr>
+              <td>{{ row.label }}</td>
+              <td>{{ row.precision }}</td>
+              <td>{{ row.recall }}</td>
+              <td>{{ row.f1 }}</td>
+              <td>{{ row.support }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</body>
+</html>

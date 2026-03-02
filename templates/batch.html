@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Batch Detection</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='ind.css') }}">
+  <style>
+    .result-table { width: 100%; border-collapse: collapse; margin-top: 20px; color: white; font-size: 14px; }
+    .result-table th, .result-table td { border: 1px solid #333; padding: 8px; text-align: left; }
+    .result-table th { background: #1f1f1f; position: sticky; top: 0; }
+    .table-wrap { max-height: 460px; overflow: auto; border: 1px solid #333; }
+    .summary p { color: white; font-size: 16px; padding: 2px 0; }
+    select, input[type=file] { width: 100%; padding: 8px; margin-bottom: 16px; }
+    .links { margin-top: 14px; }
+    .links a { color: #8ad7ff; margin-right: 20px; }
+  </style>
+</head>
+<body>
+  <section id="result" class="whole">
+    <div class="container">
+      <h2>BATCH LOG ANALYSIS</h2>
+      <p style="color:white; padding:0;">Upload a CSV/LOG file. App will extract model features automatically.</p>
+      <br>
+      <form action="/batch" method="POST" enctype="multipart/form-data">
+        <label for="input_mode">Input Mode:</label>
+        <select id="input_mode" name="input_mode" required>
+          <option value="auto" {% if input_mode == "auto" %}selected{% endif %}>Auto (Recommended)</option>
+          <option value="raw" {% if input_mode == "raw" %}selected{% endif %}>Raw</option>
+          <option value="normalized" {% if input_mode == "normalized" %}selected{% endif %}>Normalized (0 to 1)</option>
+        </select>
+
+        <label for="data_file">CSV/LOG File:</label>
+        <input id="data_file" name="data_file" type="file" accept=".csv,.log,.txt" required>
+
+        <button type="submit">Run Batch Detection</button>
+      </form>
+
+      <div class="links">
+        <a href="/">Single Prediction</a>
+        <a href="/evaluation">Model Evaluation</a>
+      </div>
+
+      <div class="result1">
+        {% if input_error %}
+          <p>{{ input_error }}</p>
+        {% endif %}
+      </div>
+
+      {% if summary %}
+      <div class="summary">
+        <p>Total Rows: {{ summary.total_rows }}</p>
+        <p>Benign: {{ summary.benign_count }}</p>
+        <p>Anomaly: {{ summary.anomaly_count }}</p>
+        <p>Unknown/OOD: {{ summary.ood_count }}</p>
+      </div>
+      {% endif %}
+
+      {% if rows and columns %}
+      <div class="table-wrap">
+        <table class="result-table">
+          <thead>
+            <tr>
+              {% for col in columns %}
+              <th>{{ col }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+            <tr>
+              {% for col in columns %}
+              <td>{{ row[col] }}</td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</body>
+</html>
