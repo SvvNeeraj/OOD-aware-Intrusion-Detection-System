@@ -1,178 +1,168 @@
-﻿# Network Intrusion Detection System
+# Network Intrusion Detection System
 
-This project is a full-stack intrusion/anomaly detection system for network log features.
+An OOD-aware, machine learning based network intrusion detection system with:
+1. Login-enabled web UI
+2. Single prediction
+3. Batch CSV/LOG analysis
+4. Unknown/OOD detection
+5. Attack-type classification
+6. Model evaluation dashboard (confusion matrix + per-class metrics)
 
-It includes:
-1. User authentication and navigation app (Node.js + Express + MongoDB)
-2. ML inference service (Flask)
-3. Single-record prediction
-4. Batch CSV/LOG upload prediction
-5. Unknown/OOD (out-of-distribution) detection
-6. Attack-type classification for detected anomalies
-7. Evaluation page with confusion matrices and per-class precision/recall
+## Problem This Project Solves
 
-## Project Goal
+Manual log analysis is slow and error-prone.  
+This project automates detection of suspicious network traffic patterns and provides clear outputs for security triage.
 
-Manual log analysis is slow and hard to scale.  
-This project automates detection of suspicious network behavior using trained ML models and provides clear output for operators.
+## High-Level Architecture
 
-## Dataset
+```mermaid
+flowchart LR
+    U[User] --> N[Node.js App :5001<br/>Auth + Navigation]
+    N -->|/input /batch /evaluation| F[Flask ML Service :5000]
 
-Training uses CICIDS-style parquet files in:
+    F --> S[Single Inference]
+    F --> B[Batch CSV/LOG Inference]
+    F --> E[Evaluation Page]
 
-`archive/*.parquet`
+    A[archive/*.parquet<br/>CICIDS-style data] --> T[train_models.py]
+    T --> M[savemodel.sav<br/>Model Bundle]
+    M --> F
 
-Example classes in the data:
-1. Benign
-2. Bot
-3. DDoS
-4. DoS variants
-5. FTP-Patator
-6. SSH-Patator
-7. Web Attack variants
-8. PortScan
-9. Infiltration
-10. Heartbleed
+    S --> O1[Detection + Type + Scores]
+    B --> O2[Row-wise Results + Summary]
+    E --> O3[Confusion Matrix + Precision/Recall]
+```
 
-## Current Model Pipeline
+## Core Features
+
+1. Binary anomaly detection (`Benign` vs `Attack`)
+2. Unknown/OOD handling for out-of-distribution inputs
+3. Multi-class attack type prediction for detected attacks
+4. Automatic CSV/LOG feature extraction (no manual typing required for batch)
+5. Evaluation page with retrain metrics
+
+## Model Pipeline
 
 Training script: `train_models.py`
 
-It trains and stores a bundle in `savemodel.sav` with:
-1. `anomaly_model` (binary benign vs attack)
-2. `ood_model` (Isolation Forest for unknown/out-of-distribution input)
-3. `attack_type_model` (multi-class attack classifier)
+Model bundle (`savemodel.sav`) contains:
+1. `anomaly_model` (Random Forest)
+2. `ood_model` (Isolation Forest)
+3. `attack_type_model` (Random Forest)
 4. `scaler` (MinMaxScaler)
-5. thresholds and evaluation metrics
+5. Thresholds and metrics
 
-## Inference Logic
+Latest retrain snapshot:
+1. Anomaly accuracy: `0.9987`
+2. Attack-type accuracy: `0.9965`
 
-Flask app: `deploy.py`
+## End-to-End Workflow
 
-Single prediction route: `/`
-1. Accepts 12 features
-2. Supports `input_mode`: `auto`, `raw`, `normalized`
-3. Validates numeric/finite input
-4. Applies scaling when needed
-5. Predicts anomaly score
-6. Runs OOD check
-7. Returns:
-   - `NO ANOMALY DETECTED!!!` (Type: Benign), or
-   - `ANOMALY DETECTED!!!` (Type: specific attack), or
-   - `ANOMALY DETECTED!!!` (Type: `Unknown/OOD`)
+### Training Workflow
 
-## New Features Added
+1. Read CICIDS-style parquet files from `archive/`
+2. Select required 12 features
+3. Clean NaN/inf values
+4. Train anomaly + OOD + attack-type models
+5. Save `savemodel.sav` with metrics
 
-### 1) Automatic CSV/LOG to Feature Extraction
+### Inference Workflow
 
-Batch route: `/batch`
+1. User submits input from UI or uploads file
+2. Flask validates and maps feature columns
+3. Input mode processing:
+   - `raw`: scale using trained scaler
+   - `normalized`: values must be `0..1`
+   - `auto`: choose based on value range
+4. Predict anomaly score + OOD score
+5. Produce final output:
+   - `NO ANOMALY DETECTED!!!` (Type: Benign)
+   - `ANOMALY DETECTED!!!` (Type: specific attack)
+   - `ANOMALY DETECTED!!!` (Type: Unknown/OOD)
 
-Supports:
+## Routes
+
+### Node App (`src/index.js`, port `5001`)
+
+1. `/` login page
+2. `/signup` signup page
+3. `/input` redirect/render single prediction flow
+4. `/batch` redirect to Flask batch page
+5. `/evaluation` redirect to Flask evaluation page
+
+### Flask App (`deploy.py`, port `5000`)
+
+1. `/` single prediction page
+2. `/batch` batch CSV/LOG upload page
+3. `/evaluation` model evaluation page
+
+## Batch Input Formats
+
+Supported files:
 1. `.csv`
 2. `.log`
 3. `.txt`
 
-Accepted formats:
-1. CSV columns (CICIDS-style names or model feature names)
-2. Log lines in `key=value` or `key:value` format
-3. JSON lines (one JSON object per line)
+Supported content:
+1. CICIDS-style CSV columns
+2. Model feature columns
+3. `key=value` or `key:value` log lines
+4. JSON lines (one JSON object per line)
 
-Batch output includes:
-1. Detection label
-2. Attack type
-3. Anomaly score
-4. OOD score
-5. Mode used
-6. Summary counts (benign/anomaly/OOD)
+## Project Structure
 
-### 2) Model Evaluation Page
+1. `src/` Node backend + Mongo config
+2. `views/` Node EJS pages
+3. `templates/` Flask HTML pages (`index`, `batch`, `evaluation`)
+4. `deploy.py` Flask inference service
+5. `train_models.py` training pipeline
+6. `archive/` training parquet files
+7. `savemodel.sav` trained model bundle
+8. `static/` and `public/` styling/assets
 
-Evaluation route: `/evaluation`
+## Setup and Run
 
-Shows:
-1. Anomaly detection confusion matrix
-2. Anomaly per-class precision/recall/F1/support
-3. Attack-type confusion matrix
-4. Attack-type per-class precision/recall/F1/support
+From project root: `Intrusion_Detection_System`
 
-## Application Architecture
-
-### Node app (port 5001)
-
-Main file: `src/index.js`
-
-Responsibilities:
-1. Signup/login with MongoDB
-2. Render UI pages
-3. Redirect to Flask pages for:
-   - `/input`
-   - `/batch`
-   - `/evaluation`
-
-### Flask app (port 5000)
-
-Main file: `deploy.py`
-
-Responsibilities:
-1. ML inference for single input
-2. Batch file prediction
-3. Evaluation page rendering
-
-## Quick Start
-
-Run from project root: `LOG-ANALYSIS`
-
-### 1) Install Node dependencies
+### 1) Install dependencies
 
 ```powershell
 npm install
-```
-
-### 2) Install Python dependencies
-
-```powershell
 pip install flask pandas numpy scikit-learn joblib pyarrow
 ```
 
-### 3) Train/retrain models
+### 2) Retrain models (recommended after dataset changes)
 
 ```powershell
 python train_models.py
 ```
 
-### 4) Start Flask server
+### 3) Run Flask service
 
 ```powershell
 python deploy.py
 ```
 
-### 5) Start Node server
+### 4) Run Node service (new terminal)
 
 ```powershell
 node .\src\index.js
 ```
 
-Open:
+### 5) Open in browser
+
 1. Node app: `http://localhost:5001`
-2. Flask single input: `http://127.0.0.1:5000/`
-3. Flask batch: `http://127.0.0.1:5000/batch`
-4. Flask evaluation: `http://127.0.0.1:5000/evaluation`
+2. Single inference: `http://127.0.0.1:5000/`
+3. Batch analysis: `http://127.0.0.1:5000/batch`
+4. Evaluation: `http://127.0.0.1:5000/evaluation`
 
-## Core Files
+## Known Constraints
 
-1. `src/index.js` - Node routes and redirects
-2. `src/config.js` - MongoDB schema/connection
-3. `views/*.ejs` - Node-rendered pages
-4. `deploy.py` - Flask inference + batch + evaluation routes
-5. `train_models.py` - Model training and bundle creation
-6. `templates/index.html` - Single prediction UI
-7. `templates/batch.html` - Batch upload UI
-8. `templates/evaluation.html` - Evaluation UI
-9. `archive/*.parquet` - Training data files
-10. `savemodel.sav` - Trained model bundle
+1. No ML model is perfect for every arbitrary numeric input.
+2. This project mitigates risky out-of-range inputs using OOD detection.
+3. For best accuracy, use CICIDS-like real flow features rather than random synthetic values.
 
-## Notes
+## Optional Docs/Artifacts
 
-1. No ML system can guarantee perfect classification for every arbitrary input value.
-2. This project handles such cases using OOD logic and marks them as `Unknown/OOD`.
-3. Re-run `train_models.py` whenever training data changes.
+1. `project.pptx`
+2. `Report of PS.docx`
